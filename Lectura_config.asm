@@ -7,12 +7,12 @@ global _start
 section .data
 	filename db "configuration.ini",0
 
-	buffer times 128 db 0 ;asumo que hay 128 bytes en el archivo y eso voy a ir a leer
+	buffer times 256 db 0 ;asumo que hay 128 bytes en el archivo y eso voy a ir a leer
 
 	barra times 4 db 0 ;el caracter de barra negra es un utf-8 que puede ser de 4 bytes
-	color times 4 db 0 ;estos pueden ser 0-255 pero vale madre le pongo 4 pq si ya barra lo hice de 4
-	color_f times 4  db 0
-
+	color  db '0','0','0' ;estos pueden ser 0-255 asi que leo cada uno de esos como un byte y luego se lo paso
+	color_f  db '0','0','0' ;al esc_seq para cambiar los colores de consola de comando
+	esc_seq times 20 db 0 ;la secuencia de escape se usa para que la consola de comandos interprete un codigo y cambie los colores
 section .text
 
 _start:
@@ -70,50 +70,111 @@ _start:
 	jmp .buscar_dos_puntos_2
 
 .encontro_2:
-	inc rcx ;si ya encontramos el : los siguientes 2 bytes podrian ser de numeros, el primero fijo, el segundo quiza
-	xor rax, rax ;vamos a usar esto como un acumulador, por aquello de que hayan 2 numeros
-	
+	inc rcx ;si ya encontramos el : los siguientes 3 bytes podrian ser de numeros, el primero fijo, los otros quiza
+	xor rdx, rdx
 .maybe_dos_digitos_1:
-	movzx rbx, byte [buffer+rcx] ;antes solo nos importaban los ultimos 8 bits, pero como mas adelante vamos a sumar, los bits superiores de rbx podrian tener basura. mov zero extend se encarga de limpiarlos
-	cmp bl, 10 ;si al volver a este loop, encontramos la \newline, saltamos
-	je .listo_color
+	mov al, [buffer+rcx] 
+	cmp al, 10 ;si al volver a este loop, encontramos la \newline, saltamos
+	je .listo_color_1
 	cmp bl, 0 ;si esta vacio, tambien saltamos
-	je .listo_color
-	sub bl, '0' ;el texto en ascii tiene los binarios 48 a 57 para los numeros 0 al 9. pero eso es texto, no numeral, para hacerlos numeral, se les baja el binario 9_57 - 0_48 = 9_9, de esa forma tenemos un numero, no texto
-	imul rax, rax, 10 ;immediate_multiply destino fuente inmediato, como es el primer digito hay que multiplicarlo por 10, inicialmente rax esta en valor de 0 porque hicimos xor arriba, asi que si solo hay un digito, 0*10 = 0 y no pasa nada, mientras que si ejecutamos el ciclo una segunda vez, podriamos encontrar que aun no esta vacio y entonces el digito que le sumamos con rbx hay que multiplicarlo por 10
-	add rax, rbx ;en rax acumulamos el valor en digitos
+	je .listo_color_1
+	mov [color+rcx], al
 	inc rcx
+	inc rdx
 	jmp .maybe_dos_digitos_1;tenemos que ver si hay otro digito y si si, sumarlo
 
-.listo_color:
-	mov [color], al; guarde los ultimos 8 bits de rax, que pueden ser de 0 a 255
+.listo_color_1:
+	;si son menos de 3 bytes, toca rellenar con 0 a la izquierda para luego poder cambiar color con esc_seq
+	cmp rdx, 3
+	je .buscar_dos_puntos_3
+	mov ecx, 3
+
+.rellenar_color:
+	cmp ecx, edx
+	je .buscar_dos_puntos_3
+	mov byte [color+(ecx-1)], '0'
+	dec ecx
+	jmp .rellenar_color
 
 .buscar_dos_puntos_3:
+
 	mov al, [buffer+rcx]
 	cmp al, ':' 
 	je .encontro_3
 	inc rcx
 	jmp .buscar_dos_puntos_3 ;misma logica que buscar_dos_puntos_2
-
+	
 .encontro_3: ;misma logica que encontro_2
 	inc rcx
-	xor rax, rax
+	xor rdx, rdx
+	
+.maybe_dos_digitos_2:
 
-.maybe_dos_digitos_2: ;quiza podria reutilizar la misma funcion de arriba si le implemento una bandera al tercer dos puntos, y la verdad creo que seria lo mejor para un archivo de texto que contenga cantidad variable de elementos, pero hasta donde veo del instructivo, ,inventario.txt siempre es el mismo, asi que podria implementar la logica de busqueda de : cuatro veces y ya. incomodo, si, pero de que puedo puedo
-
-	movzx rbx, byte [buffer+rcx]
-	cmp bl, 10
+	mov al, [buffer+rcx]
+	cmp al, 10
 	je .listo_fondo
-	cmp bl, 0
+	cmp al, 0
 	je .listo_fondo
-	sub bl, '0'
-	imul rax, rax, 10
-	add rax, rbx
+	mov [color_f+rdx] ,al
 	inc rcx
+	inc rdx
 	jmp .maybe_dos_digitos_2
 
 .listo_fondo:
-	mov [color_f], al
+	cmp rdx, 3
+	je .listo_listo_fondo
+	mov ecx, 3
+
+.rellenar_color_f:
+	cmp ecx, edx
+	je .listo_listo_fondo
+	mov byte [color_f+(ecx-1)], '0'
+	dec ecx
+	jmp .rellenar_color_f
+
+.listo_listo_fondo:	
+
+
+.preparar_colores:	;esta vara es del diablo
+
+	mov byte [esc_seq+0], 0x1B 
+	mov byte [esc_seq+1], '['
+
+	mov byte [esc_seq+2], '3'
+	mov byte [esc_seq+3], '8'
+	mov byte [esc_seq+4], ';'
+	mov byte [esc_seq+5], '5'
+	mov byte [esc_seq+6], ';'
+
+	mov al, [color+0]
+	mov byte [esc_seq+7], al
+	mov al, [color+1] 
+	mov byte [esc_seq+8], al
+	mov al, [color+2]
+	mov byte [esc_seq+9], al
+
+	mov byte [esc_seq+10], ';'
+	mov byte [esc_seq+11], '4'
+	mov byte [esc_seq+12], '8'
+	mov byte [esc_seq+13], ';'
+	mov byte [esc_seq+14], '5'
+	mov byte [esc_seq+15], ';'
+
+	mov al, [color_f+0]
+	mov byte [esc_seq+16], al
+	mov al, [color_f+1] 
+	mov byte [esc_seq+17], al
+	mov al, [color_f+2] 
+	mov byte [esc_seq+18], al
+
+	mov byte [esc_seq+19],'m'
+
+	mov rax, SYS_WRITE
+	mov rdi, 1
+	lea rsi, [esc_seq]
+	mov rdx, 20
+	syscall
+
 
 
 .print_prueba: ;todo quitar esto todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo
@@ -123,7 +184,7 @@ _start:
 	mov rdx, rdx
 	syscall
 
-	mov rax, 1
+	mov rax, SYS_WRITE
 	mov rdi, 1
 	lea rsi, [color]
 	mov rdx, 1
