@@ -2,17 +2,16 @@
 ;al es los ultimos 8 bits de rax
 ;bl es los ultimos 8 bits de rbx
 
-global _start
-
+global _start, _fin
 section .data
 	filename db "configuration.ini",0
 
-	buffer times 256 db 0 ;asumo que hay 128 bytes en el archivo y eso voy a ir a leer
+	buffer times 128 db 0 ;asumo que hay 128 bytes en el archivo y eso voy a ir a leer
 
 	barra times 4 db 0 ;el caracter de barra negra es un utf-8 que puede ser de 4 bytes
-	color  db '0','0','0' ;estos pueden ser 0-255 asi que leo cada uno de esos como un byte y luego se lo paso
-	color_f  db '0','0','0' ;al esc_seq para cambiar los colores de consola de comando
-	esc_seq times 20 db 0 ;la secuencia de escape se usa para que la consola de comandos interprete un codigo y cambie los colores
+	color times 3 db 0 ;estos pueden ser 0-255 asi que leo cada uno de esos como un byte y luego se lo paso
+	color_f times 3 db 0 ;al esc_seq para cambiar los colores de consola de comando
+	
 section .text
 
 _start:
@@ -76,9 +75,9 @@ _start:
 	mov al, [buffer+rcx] 
 	cmp al, 10 ;si al volver a este loop, encontramos la \newline, saltamos
 	je .listo_color_1
-	cmp bl, 0 ;si esta vacio, tambien saltamos
+	cmp al, 0 ;si esta vacio, tambien saltamos
 	je .listo_color_1
-	mov [color+rcx], al
+	mov [color+rdx], al
 	inc rcx
 	inc rdx
 	jmp .maybe_dos_digitos_1;tenemos que ver si hay otro digito y si si, sumarlo
@@ -87,13 +86,13 @@ _start:
 	;si son menos de 3 bytes, toca rellenar con 0 a la izquierda para luego poder cambiar color con esc_seq
 	cmp rdx, 3
 	je .buscar_dos_puntos_3
-	mov ecx, 3
+	mov r8, 3
 
 .rellenar_color:
-	cmp ecx, edx
+	cmp r8, rdx
 	je .buscar_dos_puntos_3
-	mov byte [color+(ecx-1)], '0'
-	dec ecx
+	mov byte [color+(r8-1)], '0'
+	dec r8
 	jmp .rellenar_color
 
 .buscar_dos_puntos_3:
@@ -106,6 +105,7 @@ _start:
 	
 .encontro_3: ;misma logica que encontro_2
 	inc rcx
+	mov r14, rdx ;el registro 14 ahora tiene cuantos bytes hay de color todo todo todo todo todo todo
 	xor rdx, rdx
 	
 .maybe_dos_digitos_2:
@@ -123,85 +123,47 @@ _start:
 .listo_fondo:
 	cmp rdx, 3
 	je .listo_listo_fondo
-	mov ecx, 3
+	mov r8, 3
 
 .rellenar_color_f:
-	cmp ecx, edx
+	cmp r8, rdx
 	je .listo_listo_fondo
-	mov byte [color_f+(ecx-1)], '0'
-	dec ecx
+	mov byte [color_f+(r8-1)], '0'
+	dec r8
 	jmp .rellenar_color_f
 
-.listo_listo_fondo:	
+.listo_listo_fondo:
+
+.print_prueba: ;todo quitar esto todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo
 
 
-.preparar_colores:	;esta vara es del diablo
-
-	mov byte [esc_seq+0], 0x1B 
-	mov byte [esc_seq+1], '['
-
-	mov byte [esc_seq+2], '3'
-	mov byte [esc_seq+3], '8'
-	mov byte [esc_seq+4], ';'
-	mov byte [esc_seq+5], '5'
-	mov byte [esc_seq+6], ';'
-
-	mov al, [color+0]
-	mov byte [esc_seq+7], al
-	mov al, [color+1] 
-	mov byte [esc_seq+8], al
-	mov al, [color+2]
-	mov byte [esc_seq+9], al
-
-	mov byte [esc_seq+10], ';'
-	mov byte [esc_seq+11], '4'
-	mov byte [esc_seq+12], '8'
-	mov byte [esc_seq+13], ';'
-	mov byte [esc_seq+14], '5'
-	mov byte [esc_seq+15], ';'
-
-	mov al, [color_f+0]
-	mov byte [esc_seq+16], al
-	mov al, [color_f+1] 
-	mov byte [esc_seq+17], al
-	mov al, [color_f+2] 
-	mov byte [esc_seq+18], al
-
-	mov byte [esc_seq+19],'m'
+	mov r15, rdx ;el registro 15 ahora tiene cuantos bytes hay de color_f
 
 	mov rax, SYS_WRITE
 	mov rdi, 1
-	lea rsi, [esc_seq]
-	mov rdx, 20
-	syscall
-
-
-
-.print_prueba: ;todo quitar esto todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo todo
-	mov rax, SYS_WRITE ;print barra
-	mov rdi, 1
 	lea rsi, [barra]
-	mov rdx, rdx
+	mov rdx, 4
 	syscall
-
+	
 	mov rax, SYS_WRITE
 	mov rdi, 1
 	lea rsi, [color]
-	mov rdx, 1
+	mov rdx, r14
 	syscall
 
-	mov rax, 1
+	mov rax, SYS_WRITE
 	mov rdi, 1
 	lea rsi, [color_f]
-	mov rdx, 1
+	mov rdx, r15
 	syscall
 
+_fin:
 	;cerrar el archivo
 	mov rax, SYS_CLOSE
-	mov rdi, 0
+	mov rdi, r12
 	syscall
 	
 	;salir del programa
 	mov rax, 60
-	mov rdi, rdi
+	mov rdi, 0
 	syscall
