@@ -1,4 +1,8 @@
-manzanas:12
-peras:8
+manzanas:1
+peras:2
 naranjas:25
 kiwis:5
+atunes:8
+arroz:6
+arrocera:40
+arroceras:40

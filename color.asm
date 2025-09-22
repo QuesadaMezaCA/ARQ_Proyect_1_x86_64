@@ -14,15 +14,15 @@ section .data
     ; \x1b is the ESC character (decimal 27)
 
     ; Color 1: Red text (31) on a Blue background (44)
-    color1 db 0x1b, "[02;20m"
+    color1 db 0x1b, "[31;44m"
     color1_len equ $ - color1
 
     ; Color 2: Green text (32) on a Yellow background (43)
-    color2 db 0x1b, "[32;43m"
+    color2 db 0x1b, "[37;40m"
     color2_len equ $ - color2
 
     ; Color 3: Magenta text (35) on a Cyan background (46)
-    color3 db 0x1b, "[35;46m"
+    color3 db 0x1b, "[30;47m"
     color3_len equ $ - color3
 
     ; Reset Code: Resets terminal colors to default
