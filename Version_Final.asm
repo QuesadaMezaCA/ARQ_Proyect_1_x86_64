@@ -195,7 +195,7 @@ _start:
 	xor rsi, rsi	
 	syscall
 
-	mov rdi, rax ;GUARDAR EL FIELD DESCRIPTOR TODO TODO TODO
+	mov rdi, rax 
 ;leer archivo
 	mov rax, 0
 	mov rsi, buffer ;lo que lea guardelo en buffer
@@ -295,21 +295,21 @@ _start:
 	cmp ecx, 0
 	jle .sorted ;listo
 	mov edx, ecx
-	xor r8d, r8d
+	xor r8d, r8d ;el outer loop recorre 1 por 1, dentro del inner loop tmb se recorre 1 por 1
 
-.inner_loop:
+.inner_loop: ;son equivalentes a tener un for dentro de otro, y use usan los contaodres rcx y r8d
 	cmp r8d, edx
 	jge .next_outer
 
-	mov rsi, [lineptrs +r8*8]
-	mov rdi, [lineptrs +r8*8+8]
+	mov rsi, [lineptrs +r8*8] ;vamos a comparar la linea actual y la linea siguiente
+	mov rdi, [lineptrs +r8*8+8] ;r8*8 porque cada elemento de lineptrs son 8bytes que apuntan a una direccion de memoria asociada a su vez al buffer del archivo de texto leido
 
 	call .cmp_nombre
 
 	cmp eax, 0
-	jle .noswap 
+	jle .noswap ;si no hay que hacer swap, pues nos saltamos el cambio
 
-	mov rax, [lineptrs+r8*8]
+	mov rax, [lineptrs+r8*8]	;si tenemos que hacer swap, guardamos en dos registros por mientras
 	mov rbx, [lineptrs +r8*8+8]
 	mov [lineptrs+r8*8], rbx
 	mov [lineptrs+r8*8+8], rax
@@ -321,7 +321,7 @@ _start:
 
 .next_outer:
 	dec ecx
-	jmp .outer_loop
+	jmp .outer_loop 
 
 .sorted:
 	mov ecx, [linecount]
@@ -383,10 +383,15 @@ _start:
 
 
 .got_obj_len:
-	mov rdx, rax ;guardar cuantos bytes imprimir e imprimir solo esa cantidad
+	mov rdx, rax ;como diablos es que esto hace nada? no entiendo. si lo quito solo me imprime las primeras letras de cada linea
+	;pero no tiene sentido que lo deje
+	;al rato rax le cambio el valor a 1
+	;pero luego se lo hago tambien a rdx
+	;que diablos logre con hacer esa linea. no se, y no quiero esforzarme mas por entender	
+
 	mov rax, 1
 	mov rdi, 1
-	mov rsi, [lineptrs+r8*8]
+	mov rsi, [lineptrs+r8*8],
 	syscall
 
 	;imprima el dos puntos
@@ -494,12 +499,7 @@ _start:
 	mov rdx, 1
 	syscall
 
-	mov rax, 1 ;imprima una siguiente linea
-	mov rdi, 1
-	mov rsi, nl
-	mov rdx, 1
-	syscall
-
+	
 .skip_line:
 	inc r8d
 	jmp .print_loop
@@ -509,7 +509,7 @@ _start:
 	mov rax, 60
 	xor rdi, rdi
 	syscall
-
+;son redundantes, pero ya ni me acuerdo de cual llama a cual desde donde, asi que aqui quedaron
 .exit:
 	mov rax, 60
 	mov rdi, 1
